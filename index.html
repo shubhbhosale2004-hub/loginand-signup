@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>AI Fraud Detection – Auth</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<!-- Supabase SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,sans-serif;}
+
+  body{
+    min-height:100vh;overflow:hidden;
+    display:flex;justify-content:center;align-items:center;
+    background:#030617;color:#fff;position:relative;
+  }
+
+  canvas#aiBackground{
+    position:absolute;inset:0;width:100%;height:100%;z-index:-2;
+  }
+  .overlay-gradient{
+    position:absolute;inset:0;
+    background:radial-gradient(circle at 25% 25%,rgba(79,70,229,.4),transparent 50%),
+               radial-gradient(circle at 80% 80%,rgba(2,182,255,.35),transparent 50%);
+    z-index:-1;
+  }
+
+  .container-wrapper{
+    display:flex;gap:40px;flex-wrap:wrap;align-items:center;justify-content:center;
+  }
+
+  .project-box h1{
+    font-size:2rem;font-weight:700;color:#a5b4ff;margin-bottom:10px;
+  }
+  .project-box p{font-size:.9rem;color:#d7dcff;max-width:280px;}
+
+  .card{
+    width:380px;padding:30px;border-radius:18px;
+    background:rgba(255,255,255,.1);backdrop-filter:blur(15px);
+    border:1px solid rgba(255,255,255,.15);
+    box-shadow:0 18px 40px rgba(0,0,0,.35);
+  }
+
+  h2{font-size:1.6rem;margin-bottom:8px;}
+  .subtitle{font-size:.9rem;margin-bottom:18px;color:#c8c9d4;}
+
+  .form-group{margin-bottom:14px;}
+  label{display:block;font-size:.85rem;margin-bottom:5px;}
+  input{
+    width:100%;padding:10px;border-radius:10px;font-size:.9rem;
+    background:#0f172a;border:1px solid #4b5563;color:white;
+  }
+  input:focus{border-color:#6366f1;box-shadow:0 0 0 1px #6366f1;}
+
+  .btn{
+    width:100%;padding:10px;margin-top:5px;border-radius:999px;
+    background:linear-gradient(135deg,#4f46e5,#6366f1);
+    color:white;border:none;font-weight:600;font-size:.95rem;cursor:pointer;
+    box-shadow:0 10px 25px rgba(79,70,229,.45);
+    transition:.15s ease;
+  }
+  .btn:hover{transform:translateY(-1px);}
+
+  .switch{margin-top:15px;font-size:.85rem;text-align:center;}
+  .switch span{color:#a5b4ff;cursor:pointer;}
+
+  .error, .success{font-size:.8rem;margin-top:6px;min-height:16px;}
+  .error{color:#fecaca;} .success{color:#a7f3d0;}
+
+  #signupBox{display:none;}
+</style>
+</head>
+
+<body>
+
+<canvas id="aiBackground"></canvas>
+<div class="overlay-gradient"></div>
+
+<div class="container-wrapper">
+
+  <div class="project-box">
+    <h1>AI-Powered<br>Fraud Detection</h1>
+    <p>Secure ML-powered platform to detect suspicious banking activities and protect financial transactions.</p>
+  </div>
+
+  <div class="card">
+
+    <!-- LOGIN -->
+    <div id="loginBox">
+      <h2>Login</h2>
+      <p class="subtitle">Sign in to your account</p>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label>Email</label>
+          <input id="loginEmail" type="email" placeholder="you@example.com" required>
+        </div>
+
+        <div class="form-group">
+          <label>Password</label>
+          <input id="loginPass" type="password" placeholder="your password" required>
+        </div>
+
+        <button class="btn">Login</button>
+        <div id="loginMsg" class="error"></div>
+      </form>
+
+      <p class="switch">Don't have an account? <span onclick="showSignup()">Create one</span></p>
+    </div>
+
+    <!-- SIGNUP -->
+    <div id="signupBox">
+      <h2>Create Account</h2>
+      <p class="subtitle">Start monitoring your fraud system</p>
+
+      <form id="signupForm">
+        <div class="form-group">
+          <label>Email</label>
+          <input id="signupEmail" type="email" placeholder="you@example.com" required>
+        </div>
+
+        <div class="form-group">
+          <label>Password</label>
+          <input id="signupPass" type="password" placeholder="create password" required>
+        </div>
+
+        <button class="btn">Sign Up</button>
+        <div id="signupMsg" class="error"></div>
+      </form>
+
+      <p class="switch">Already have an account? <span onclick="showLogin()">Login</span></p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* --- FIXED Supabase Init (NO ERROR) --- */
+const client = supabase.createClient(
+  "https://eljmgvtmksudqazyfsht.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVsam1ndnRta3N1ZHFhenlmc2h0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM3MTUxNTUsImV4cCI6MjA3OTI5MTE1NX0.I1b6KyhzWzz2UBkZ5f4kQX2Ufw4lHyjMon3f-rtjY9M"
+);
+
+/* Toggle Login/Signup */
+function showSignup(){ loginBox.style.display="none"; signupBox.style.display="block"; }
+function showLogin(){ signupBox.style.display="none"; loginBox.style.display="block"; }
+
+/* LOGIN */
+loginForm.addEventListener("submit", async(e)=>{
+  e.preventDefault();
+  const email = loginEmail.value.trim();
+  const pass = loginPass.value.trim();
+  const msg = loginMsg;
+
+  const { error } = await client.auth.signInWithPassword({ email, password: pass });
+
+  if(error){
+    msg.textContent = error.message;
+  } else {
+    msg.textContent = "Login successful!";
+    msg.className = "success";
+    setTimeout(()=> window.location.href="https://shubhbhosale2004-hub.github.io/traceai/", 800);
+  }
+});
+
+/* SIGNUP */
+signupForm.addEventListener("submit", async(e)=>{
+  e.preventDefault();
+  const email = signupEmail.value.trim();
+  const pass = signupPass.value.trim();
+  const msg = signupMsg;
+
+  const { error } = await client.auth.signUp({ email, password: pass });
+
+  if(error){
+    msg.textContent = error.message;
+  } else {
+    msg.textContent = "Signup successful! Check your email.";
+    msg.className = "success";
+  }
+});
+
+/* BACKGROUND ANIMATION */
+const canvas2 = document.getElementById("aiBackground");
+const ctx = canvas2.getContext("2d");
+canvas2.width = innerWidth;
+canvas2.height = innerHeight;
+
+let particles=[];
+for(let i=0;i<70;i++){
+  particles.push({
+    x:Math.random()*canvas2.width,
+    y:Math.random()*canvas2.height,
+    r:Math.random()*3+1,
+    dx:(Math.random()-.5)*.8,
+    dy:(Math.random()-.5)*.8
+  });
+}
+
+function animate(){
+  ctx.clearRect(0,0,canvas2.width,canvas2.height);
+  particles.forEach((p,i)=>{
+    p.x+=p.dx;p.y+=p.dy;
+    if(p.x<0||p.x>canvas2.width)p.dx*=-1;
+    if(p.y<0||p.y>canvas2.height)p.dy*=-1;
+
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle="#00eaff";
+    ctx.fill();
+
+    for(let j=i+1;j<particles.length;j++){
+      const p2=particles[j];
+      const dist=Math.hypot(p.x-p2.x,p.y-p2.y);
+      if(dist<140){
+        ctx.strokeStyle="rgba(0,234,255,.15)";
+        ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p2.x,p2.y);ctx.stroke();
+      }
+    }
+  });
+  requestAnimationFrame(animate);
+}
+animate();
+</script>
+
+</body>
+</html>
